@@ -55,11 +55,21 @@ async function runUIChecks(section) {
   check(near(emptyEditor,rect(studyEditor),.2),'the first character keeps the writing line in place');
   write('第一行\n');
   check(rect(studyEditor).height>emptyEditor.height+10,'a trailing newline opens another writing line');
+  const twoLineHeight=studyEditor.offsetHeight;
   write('第一行\n第二行\n第三行');
-  const threeLines=rect(studyEditor);
-  write('question '.repeat(150));
-  check(near(threeLines,rect(studyEditor),.2)&&studyEditor.scrollHeight>studyEditor.clientHeight,
-    'long drafts wrap and scroll within three writing lines');
+  const style=getComputedStyle(studyEditor);
+  const verticalInsets=['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth']
+    .reduce((height,property)=>height+parseFloat(style[property]),0);
+  const lineLimit=3*parseFloat(style.lineHeight)+verticalInsets;
+  check(studyEditor.offsetHeight>twoLineHeight&&studyEditor.offsetHeight<=lineLimit+1,
+    `three explicit lines fit inside the editor cap: ${twoLineHeight}, ${studyEditor.offsetHeight}, ${lineLimit}`);
+  write('question '.repeat(150));await paint();
+  const longEditor=rect(studyEditor);
+  check(Math.abs(longEditor.width-emptyEditor.width)<.2,'long drafts keep the same writing line width');
+  check(Math.abs(studyEditor.offsetHeight-lineLimit)<=1,
+    `long drafts reach the three-line cap: ${studyEditor.offsetHeight} vs ${lineLimit}`);
+  check(studyEditor.scrollHeight>studyEditor.clientHeight,
+    `wrapped text scrolls inside the editor: ${studyEditor.scrollHeight} vs ${studyEditor.clientHeight}`);
   check(near(noteBounds,rect(note),.2),'draft growth keeps the note footprint fixed');
   write('');
   check(near(emptyEditor,rect(studyEditor),.2),'clearing the draft restores one line at the same width');
