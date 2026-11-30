@@ -492,24 +492,30 @@ async function runUIChecks(section) {
     check(root.classList.contains('has-reader')===!enlarged,'reply trailing whitespace toggles note reading');
   }
   replyInput.value='需要重试的留言';
-  replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await paint();
   const failedRequest=sent.filter(m=>m.op==='question').at(-1);
+  check(failedRequest?.question==='需要重试的留言','the follow-up is delivered through the native bridge');
   receive({type:'reply',roundID:fixture.roundID,cardID:failedRequest.cardID,requestID:failedRequest.requestID,error:'暂时无法回复。'});
   replyInput.value='另一封未发送的草稿';replyInput.dispatchEvent(new Event('input',{bubbles:true}));
   replyInput.setSelectionRange(1,3);
-  const retry=replyCard.querySelector('.ln-message.error button');retry.click();
+  const retry=replyCard.querySelector('.ln-message.error button');
+  check(retry,'the failed reply offers a retry');
+  retry.click();await paint();
   const retryRequest=sent.filter(m=>m.op==='question').at(-1);
   check(retryRequest.requestID!==failedRequest.requestID&&retryRequest.question===failedRequest.question&&!retry.isConnected,
     'retry queues the failed question once');
   check(replyInput.value==='另一封未发送的草稿'&&replyInput.selectionStart===1&&replyInput.selectionEnd===3,
     'retry preserves the new draft and its selection');
+  const fillFrom=sent.filter(m=>m.op==='question').length;
   for(let i=0;i<4;i++){
     replyInput.value=`等待回复 ${i}`;
     replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
   }
+  await paint();
   const questionCount=sent.filter(m=>m.op==='question').length;
+  check(questionCount===fillFrom+4,'the test fills the remaining pending slots');
   replyInput.value='超过等待上限的草稿';
-  replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await paint();
   check(sent.filter(m=>m.op==='question').length===questionCount&&replyInput.value==='超过等待上限的草稿'&&
     replyCard.querySelector('.ln-language').textContent.includes('再接着留言'),
     'a full queue explains the wait and retains the unsent draft');
@@ -560,16 +566,14 @@ async function runUIChecks(section) {
 
   input.value='请解释';input.dispatchEvent(new Event('input',{bubbles:true}));
   input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
-  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await paint();
   check(!sent.some(m=>m.op==='question'),'active composition protects Enter even when its key event omits the IME flag');
   input.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}));
-  check(!sent.some(m=>m.op==='question'),'IME composition does not submit');
   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true,cancelable:true}));
-  check(!sent.some(m=>m.op==='question'),'Shift Enter does not submit');
   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
-  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}));
-  check(!sent.some(m=>m.op==='question'),'modified or repeated Enter does not send a draft');
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}));await paint();
+  check(!sent.some(m=>m.op==='question'),'IME, modified or repeated Enter does not send a draft');
   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
   await paint();
   const request=sent.filter(m=>m.op==='question').at(-1);
