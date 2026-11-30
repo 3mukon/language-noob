@@ -110,20 +110,33 @@
   function followReply(card) {
     if(card.followTail && !card.node.hidden) card.scroll.scrollTop=card.scroll.scrollHeight;
   }
+  function updateDraftLayout(card) {
+    card.inputSize.textContent=card.input.value;
+    followReply(card);
+  }
   function cancelReplies(card) { card.pending.clear(); }
   function submitQuestion(card, raw) {
-    if(busy || session.ended || card!==currentCard() || !card.data.revealed) return;
-    const question=raw.trim(); if(!question || card.pending.size>=5) return;
+    if(busy || session.ended || card!==currentCard() || !card.data.revealed) return false;
+    const question=raw.trim(); if(!question) return false;
+    if(card.pending.size>=5) {
+      announce('先等这几封回复写完，再接着留言吧。');
+      return false;
+    }
     const requestID=crypto.randomUUID();
     addMessage(card,'user',question);
     const letter=addMessage(card,'assistant','');
     letter.item.classList.add('is-writing'); letter.item.setAttribute('aria-busy','true');
     card.pending.set(requestID,{letter,question,text:''});
-    card.input.value=''; card.input.placeholder='接着写…';
-    card.inputSize.textContent=card.input.placeholder;
-    card.followTail=true; followReply(card);
+    followReply(card);
     card.status.textContent='留言已寄出。';
     send('question',{cardID:card.id,requestID,question});
+    return true;
+  }
+  function submitDraft(card) {
+    if(!submitQuestion(card,card.input.value))return;
+    card.input.value=''; card.input.placeholder='接着写…';
+    card.followTail=true;
+    updateDraftLayout(card);
   }
   function renderWord(card) {
     const data=card.data, shown=data.revealed, word=card.word;
@@ -193,11 +206,21 @@
       if(card.node.hidden)return;
       card.followTail=card.scroll.scrollHeight-card.scroll.clientHeight-card.scroll.scrollTop<24;
     },{passive:true});
-    card.input.addEventListener('input',()=>{card.inputSize.textContent=card.input.value||card.input.placeholder;});
+    let composing=false;
+    card.input.addEventListener('compositionstart',()=>{composing=true;});
+    card.input.addEventListener('compositionend',()=>{composing=false;updateDraftLayout(card);});
+    card.input.addEventListener('blur',()=>{composing=false;});
+    card.input.addEventListener('input',()=>updateDraftLayout(card));
     card.input.addEventListener('keydown',event=>{
-      if(event.key==='Enter' && !event.shiftKey && !event.isComposing && event.keyCode!==229) {event.preventDefault();submitQuestion(card,card.input.value);}
+      if(composing || event.isComposing || event.keyCode===229) {event.stopPropagation();return;}
+      if(event.key!=='Enter' || modified(event))return;
+      event.preventDefault();
+      if(!event.repeat)submitDraft(card);
     });
-    node.querySelector('.ln-compose').addEventListener('submit',event=>{event.preventDefault();submitQuestion(card,card.input.value);});
+    node.querySelector('.ln-compose').addEventListener('submit',event=>{
+      event.preventDefault();
+      if(!composing)submitDraft(card);
+    });
     card.paper.addEventListener('pointerdown',event=>startDrag(event,card));
     card.paper.addEventListener('pointermove',moveDrag);
     card.paper.addEventListener('pointerup',finishDrag);
@@ -724,7 +747,16 @@
       if(payload.done || payload.error){
         pending.letter.item.classList.remove('is-writing','is-pending');pending.letter.item.setAttribute('aria-busy','false');
         pending.letter.body.textContent=pending.text+(payload.error?(pending.text?'\n\n':'')+payload.error:'');
-        if(payload.error){pending.letter.item.classList.add('error');const retry=document.createElement('button');retry.type='button';retry.textContent='再试一次';retry.addEventListener('click',()=>submitQuestion(card,pending.question));pending.letter.item.append(retry);}
+        if(payload.error){
+          pending.letter.item.classList.add('error');
+          const retry=document.createElement('button');retry.type='button';retry.textContent='再试一次';
+          retry.addEventListener('click',()=>{
+            if(!submitQuestion(card,pending.question))return;
+            if(document.activeElement===retry)card.input.focus({preventScroll:true});
+            retry.remove();
+          });
+          pending.letter.item.append(retry);
+        }
         card.pending.delete(payload.requestID);card.status.textContent=payload.error||'收到回复。'+pending.text;
       }
       followReply(card);return;

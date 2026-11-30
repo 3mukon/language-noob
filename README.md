@@ -54,7 +54,7 @@ Verify with `language-noob --help`. You can also invoke `~/.local/bin/language-n
 
 New words appear first as reading cards and later as recall cards. Due reviews start with an assessment. Reveal an answer and choose a grade to save progress under the local SM-2 schedule. Browsing, reading and navigation leave grades unchanged. Ending a round keeps saved grades and clears its temporary card conversations.
 
-On the desktop, swipe left for the next card and right for the previous card, or use the arrows or the **学习** menu. Ask follow-up questions on the smaller note attached to the current word card. The Study menu also opens library search, JSON import, statistics and language selection. Returning from the library restores the study position and temporary notes.
+On the desktop, swipe left for the next card and right for the previous card, or use the arrows or the **学习** menu. Ask follow-up questions on the smaller note attached to the current word card. Press Enter to send or Shift+Enter to start a new line. The Study menu also opens library search, JSON import, statistics and language selection. Returning from the library restores the study position and temporary notes.
 
 ### Everyday terminal commands
 

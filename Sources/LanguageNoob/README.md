@@ -68,6 +68,12 @@ Unrevealed assessments omit the note from layout, focus and native hit geometry.
 
 `paper-reader.js` keeps one text layout scale through reading zoom. The active card temporarily moves to a foreground host and returns to its logical order on close. Its editor, draft, selection and scroll positions survive. Interrupted restoration starts from the currently painted state. Reduced motion skips transitions, and resizing or replacing a round restores the original layout. [Reading layout](../../docs/lessons/L-0004-stable-reading-layout.md)
 
+#### Follow-up editor
+
+The native textarea keeps a full-width writing line from the invitation through typing and clearing. Drafts expand to three visible lines before the editor scrolls. The note keeps its dimensions and the conversation keeps its scroll position when the reader has moved away from the latest reply.
+
+Enter sends a nonempty draft and Shift+Enter inserts a newline. Active input composition retains control of its keys. When the queue is full, the card explains the wait and keeps the draft. Retrying a failed reply queues its original question and preserves the current draft and selection.
+
 #### Text and window input
 
 Inline selectable spans give native selection the rendered text lines. Blank paper supports gestures, the header supports dragging, and modified gestures and arrows remain available for editing. When WebKit owns focus, Command-A selects the focused input or the visible text on the active paper. Native dialogs retain the normal responder action. [Gesture ownership](../../docs/lessons/L-0006-text-gesture-ownership.md)

@@ -48,6 +48,21 @@ async function runUIChecks(section) {
   {
   await load(3,1);
   const savedStudy=front(),studyEditor=savedStudy.querySelector('textarea'),studyID=savedStudy.dataset.cardId;
+  const note=studyEditor.closest('.ln-question-note'),noteBounds=rect(note),emptyEditor=rect(studyEditor);
+  const write=value=>{studyEditor.value=value;studyEditor.dispatchEvent(new Event('input',{bubbles:true}));};
+  studyEditor.focus({preventScroll:true});
+  write('问');
+  check(near(emptyEditor,rect(studyEditor),.2),'the first character keeps the writing line in place');
+  write('第一行\n');
+  check(rect(studyEditor).height>emptyEditor.height+10,'a trailing newline opens another writing line');
+  write('第一行\n第二行\n第三行');
+  const threeLines=rect(studyEditor);
+  write('question '.repeat(150));
+  check(near(threeLines,rect(studyEditor),.2)&&studyEditor.scrollHeight>studyEditor.clientHeight,
+    'long drafts wrap and scroll within three writing lines');
+  check(near(noteBounds,rect(note),.2),'draft growth keeps the note footprint fixed');
+  write('');
+  check(near(emptyEditor,rect(studyEditor),.2),'clearing the draft restores one line at the same width');
   studyEditor.value='学习中的追问';
   studyEditor.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await paint();
   const studyRequest=sent.filter(message=>message.op==='question').at(-1);
@@ -476,6 +491,28 @@ async function runUIChecks(section) {
     hitAt(point).dispatchEvent(new MouseEvent('dblclick',{button:0,clientX:point.x,clientY:point.y,bubbles:true,cancelable:true}));await finish();
     check(root.classList.contains('has-reader')===!enlarged,'reply trailing whitespace toggles note reading');
   }
+  replyInput.value='需要重试的留言';
+  replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  const failedRequest=sent.filter(m=>m.op==='question').at(-1);
+  receive({type:'reply',roundID:fixture.roundID,cardID:failedRequest.cardID,requestID:failedRequest.requestID,error:'暂时无法回复。'});
+  replyInput.value='另一封未发送的草稿';replyInput.dispatchEvent(new Event('input',{bubbles:true}));
+  replyInput.setSelectionRange(1,3);
+  const retry=replyCard.querySelector('.ln-message.error button');retry.click();
+  const retryRequest=sent.filter(m=>m.op==='question').at(-1);
+  check(retryRequest.requestID!==failedRequest.requestID&&retryRequest.question===failedRequest.question&&!retry.isConnected,
+    'retry queues the failed question once');
+  check(replyInput.value==='另一封未发送的草稿'&&replyInput.selectionStart===1&&replyInput.selectionEnd===3,
+    'retry preserves the new draft and its selection');
+  for(let i=0;i<4;i++){
+    replyInput.value=`等待回复 ${i}`;
+    replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  }
+  const questionCount=sent.filter(m=>m.op==='question').length;
+  replyInput.value='超过等待上限的草稿';
+  replyInput.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  check(sent.filter(m=>m.op==='question').length===questionCount&&replyInput.value==='超过等待上限的草稿'&&
+    replyCard.querySelector('.ln-language').textContent.includes('再接着留言'),
+    'a full queue explains the wait and retains the unsent draft');
   sent.length=0;
 
   for(const count of [2,4,20]) {
@@ -522,10 +559,17 @@ async function runUIChecks(section) {
   check(front()===original&&input.value==='未发送的草稿','returning preserves DOM and draft');
 
   input.value='请解释';input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  check(!sent.some(m=>m.op==='question'),'active composition protects Enter even when its key event omits the IME flag');
+  input.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}));
   check(!sent.some(m=>m.op==='question'),'IME composition does not submit');
   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true,cancelable:true}));
   check(!sent.some(m=>m.op==='question'),'Shift Enter does not submit');
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}));
+  check(!sent.some(m=>m.op==='question'),'modified or repeated Enter does not send a draft');
   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
   await paint();
   const request=sent.filter(m=>m.op==='question').at(-1);

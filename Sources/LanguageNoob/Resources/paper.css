@@ -94,9 +94,12 @@
 #layered-note-preview .ln-message p { margin: 0; font-size: inherit; line-height: inherit; }
 #layered-note-preview .ln-message.is-pending p::before { content: "…"; color: var(--ln-note-muted); }
 #layered-note-preview .ln-message.is-writing:not(.is-pending) p::after { content: ""; display: inline-block; width: 1px; height: .9em; margin-left: 3px; background: var(--ln-note-muted); vertical-align: -.08em; }
-#layered-note-preview .ln-compose { position: relative; flex: 0 0 auto; align-self: flex-end; width: max-content; max-width: 100%; min-width: min(4em, 100%); height: calc(1.45em + 5px); margin-top: 5px; font-size: 12px; line-height: 1.45; }
-#layered-note-preview .ln-compose-size { display: block; height: 0; padding: 0 4px; overflow: hidden; visibility: hidden; white-space: pre; pointer-events: none; }
-#layered-note-preview .ln-compose textarea { position: absolute; inset: 0; display: block; padding: 2px 0; width: 100%; min-width: 0; height: 100%; resize: none; border: 0; border-bottom: 1px solid var(--ln-note-line); border-radius: 0; background: transparent; color: var(--ln-note-ink); font: inherit; text-align: right; overflow-y: auto; outline: none; box-shadow: none; }
+#layered-note-preview .ln-compose { position: relative; flex: 0 0 auto; width: 100%; margin-top: 5px; font-size: 12px; line-height: 1.45; }
+#layered-note-preview .ln-compose-size, #layered-note-preview .ln-compose textarea { padding: 2px 0; border: 0; border-bottom: 1px solid transparent; font: inherit; text-align: right; white-space: pre-wrap; overflow-wrap: break-word; }
+#layered-note-preview .ln-compose-size { display: block; min-height: calc(1.45em + 5px); max-height: calc(4.35em + 5px); overflow: hidden; visibility: hidden; pointer-events: none; }
+/* Preserve the final empty line when the draft ends with a newline. */
+#layered-note-preview .ln-compose-size::after { content: "\200b"; }
+#layered-note-preview .ln-compose textarea { position: absolute; inset: 0; display: block; width: 100%; min-width: 0; height: 100%; resize: none; border-bottom-color: var(--ln-note-line); border-radius: 0; background: transparent; color: var(--ln-note-ink); overflow-y: auto; overscroll-behavior: contain; outline: none; box-shadow: none; }
 #layered-note-preview .ln-compose textarea:focus { border-bottom-color: var(--ln-note-ink); box-shadow: 0 1px 0 var(--ln-note-ink); }
 #layered-note-preview .ln-compose textarea::placeholder { color: var(--ln-note-muted); opacity: 1; }
 #layered-note-preview .ln-complete { position:absolute; left:var(--ln-card-left); top:var(--ln-card-top); width:var(--ln-card-w); height:var(--ln-card-h); display:flex; flex-direction:column; padding:26px 28px 30px; text-align:left; background:var(--ln-paper); border:1px solid var(--ln-edge); border-radius:3px; box-shadow:var(--ln-paper-shadow); }
