@@ -16,6 +16,12 @@ struct CodexSession {
     private var servers = [String: [String: Bool]](), plugins = [String: [String: Bool]]()
     private var cursors = Set<String>()
 
+    init(configuration: AssistantConfiguration, directory: URL, prompt: String) {
+        self.configuration = configuration
+        self.directory = directory
+        self.prompt = prompt
+    }
+
     static var initialize: [String: Any] {
         ["id": 0, "method": "initialize", "params": ["clientInfo": ["name": "language_noob", "title": "Language Noob", "version": "0.1.0"], "capabilities": ["experimentalApi": true]]]
     }
