@@ -75,22 +75,31 @@ extension LanguageNoobTests {
 
         let oracle = try StudyStore(url: directory.appendingPathComponent("oracle.sqlite"))
         let alphabet = Array("abcxyz%_[]*?0123456789")
-        let corpus = (0..<160).map { index in
-            Word(id: String(format: "%03d", index), language: .english,
-                 text: String((0..<7).map { alphabet[(index * 7 + $0 * 3) % alphabet.count] }),
-                 pronunciation: index % 7 == 0 ? "q" : "a b",
-                 definition: index % 2 == 0 ? "平静安宁" : "安慰与恢复")
+        let corpus: [Word] = (0..<160).map { index in
+            let id = String(format: "%03d", index)
+            let characters: [Character] = (0..<7).map { offset in
+                let position = (index * 7 + offset * 3) % alphabet.count
+                return alphabet[position]
+            }
+            let pronunciation = index % 7 == 0 ? "q" : "a b"
+            let definition = index % 2 == 0 ? "平静安宁" : "安慰与恢复"
+            return Word(id: id, language: .english, text: String(characters),
+                        pronunciation: pronunciation, definition: definition)
         }
         try oracle.seed(corpus)
         let terms = ["a", "q", "z", "ab", "ba", "xy", "[%", "?0", "_", "静", "平静", "安慰", "not-found"]
         for term in terms {
             func rank(_ word: Word) -> Int { word.text == term ? 0 : word.text.hasPrefix(term) ? 1 : 2 }
-            let expected = corpus.filter { [$0.text, $0.pronunciation, $0.definition].contains { $0.contains(term) } }
-                .sorted { left, right in
-                    if rank(left) != rank(right) { return rank(left) < rank(right) }
-                    if left.text != right.text { return left.text < right.text }
-                    return left.id < right.id
-                }.prefix(7).map(\.id)
+            let matches = corpus.filter { word in
+                let fields = [word.text, word.pronunciation, word.definition]
+                return fields.contains(where: { $0.contains(term) })
+            }
+            let ranked = matches.sorted { left, right in
+                if rank(left) != rank(right) { return rank(left) < rank(right) }
+                if left.text != right.text { return left.text < right.text }
+                return left.id < right.id
+            }
+            let expected = ranked.prefix(7).map(\.id)
             try check(try oracle.search(term, language: .english, limit: 7).map(\.id) == expected,
                       "short byte candidates are verified against literal fields and ordered correctly: \(term)")
         }
