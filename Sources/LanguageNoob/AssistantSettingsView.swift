@@ -12,10 +12,9 @@ import StudyAssistant
     private var labels = [NSTextField]()
     private var current: AssistantConfiguration
     private var drafts = [AssistantProvider: AssistantConfiguration]()
-    private var efforts = [String]()
     private var local = LocalAssistantPreferences()
     private var modelText = AssistantInheritedText(), locationText = AssistantInheritedText()
-    private var effortInherited = true, loading = false
+    private var loading = false
     private var readID = UUID()
     private var readTask: LocalAssistantPreferencesLoad?
     private let keys: any AssistantKeyStoring
@@ -30,12 +29,12 @@ import StudyAssistant
         for view in [provider, model, effort, effortDisplay, location, concurrency, key, removeKey, hint] as [NSView] { addSubview(view) }
         concurrency.addItems(withTitles: (1...8).map { $0 == 1 ? "1（串行）" : String($0) })
         concurrency.setAccessibilityLabel("补全并发数")
-        concurrency.toolTip = "同时补全的词条数量。默认 1，按顺序逐个补全；已保存的词条会自动跳过。"
+        concurrency.toolTip = "选 1 时按顺序逐个补全。已保存的词条会自动跳过。"
         provider.addItems(withTitles: AssistantProvider.allCases.map(\.title))
         provider.selectItem(at: AssistantProvider.allCases.firstIndex(of: current.provider) ?? 0)
         provider.target = self; provider.action = #selector(changeProvider)
         model.delegate = self; location.delegate = self
-        effort.target = self; effort.action = #selector(changeEffort)
+        effortDisplay.isSelectable = true
         key.delegate = self
         removeKey.target = self; removeKey.action = #selector(toggleRemoval)
         key.placeholderString = "填写新密钥；留空保留已保存的密钥"
@@ -52,7 +51,7 @@ import StudyAssistant
         var value = current
         value.enrichmentConcurrency = concurrency.indexOfSelectedItem + 1
         value.model = modelText.storedValue
-        value.effort = effortInherited ? "" : selectedEffort
+        value.effort = selectedEffort
         let address = location.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.provider.isAPI { value.baseURL = address; value.executablePath = "" }
         else { value.executablePath = locationText.storedValue; value.baseURL = "" }
@@ -73,7 +72,12 @@ import StudyAssistant
         key.stringValue = ""
     }
     private var enteredKey: String { key.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var selectedEffort: String { efforts.indices.contains(effort.indexOfSelectedItem) ? efforts[effort.indexOfSelectedItem] : "" }
+    private var selectedEffort: String {
+        if current.provider == .automatic { return current.effort }
+        let levels = current.allowedEfforts
+        let index = effort.indexOfSelectedItem
+        return levels.indices.contains(index) ? levels[index] : ""
+    }
     @objc private func toggleRemoval() {
         if removeKey.state == .on { key.stringValue = "" }
         key.isEnabled = removeKey.state != .on
@@ -112,23 +116,18 @@ import StudyAssistant
             readLocalPreferences()
         }
     }
-    @objc private func changeEffort() {
-        effortInherited = selectedEffort.isEmpty
-        if effortInherited { renderEffort(local.effort) }
-        updateHint()
+    private var inheritedEffortTitle: String {
+        if current.provider.isAPI { return "由 API 服务决定" }
+        return local.effort.isEmpty ? "跟随本机配置" : "跟随本机配置（\(local.effort)）"
     }
-    private func renderEffort(_ selected: String) {
-        efforts = current.allowedEfforts
-        let inheritedExtra = !selected.isEmpty && !efforts.contains(selected)
-        if inheritedExtra { efforts.append(selected) }
-        let fallback = loading && local.effort.isEmpty ? "读取中…" : (local.effort.isEmpty ? "默认" : "跟随本机配置")
-        effort.removeAllItems(); effort.addItems(withTitles: efforts.map { $0.isEmpty ? fallback : $0 })
-        if inheritedExtra { effort.lastItem?.isEnabled = false }
-        effort.selectItem(at: efforts.firstIndex(of: selected) ?? 0)
-        effortDisplay.stringValue = selected.isEmpty ? (loading ? "读取中…" : "默认") : selected
-        let automatic = current.provider == .automatic
-        effort.isHidden = automatic; effortDisplay.isHidden = !automatic
-        effortDisplay.isSelectable = true
+    private func refreshEffort() {
+        if current.provider == .automatic {
+            let level = current.effort.isEmpty ? local.effort : current.effort
+            effortDisplay.stringValue = level.isEmpty ? (loading ? "读取中…" : "本机未配置") : level
+        } else if let inheritedItem = effort.item(at: 0), inheritedItem.title != inheritedEffortTitle {
+            inheritedItem.title = inheritedEffortTitle
+            effort.synchronizeTitleAndSelectedItem()
+        }
     }
     private func readLocalPreferences() {
         stopLoading()
@@ -144,7 +143,7 @@ import StudyAssistant
             }
         }
         readTask = read
-        // Do not paint default/loading values for a read that completes within
+        // Do not paint a loading state for a read that completes within
         // one short interaction budget. A slower CLI still leaves the form usable.
         if let result = read.wait() { receive(result, identity: identity) }
         else { refreshValues() }
@@ -158,10 +157,10 @@ import StudyAssistant
         modelText.receive(local.model)
         if !modelText.isEditing {
             let value = modelText.displayedValue
-            model.stringValue = automatic && value.isEmpty ? (loading ? "读取中…" : "默认") : value
+            model.stringValue = automatic && value.isEmpty ? (loading ? "读取中…" : "由本机服务选择") : value
         }
-        model.placeholderString = current.provider.isAPI ? "填写服务提供的模型名称" : (loading ? "读取中…" : "默认")
-        renderEffort(effortInherited ? local.effort : selectedEffort)
+        model.placeholderString = loading ? "读取中…" : "留空跟随本机配置"
+        refreshEffort()
         if !current.provider.isAPI {
             let path = local.executablePath
             locationText.receive(path)
@@ -181,20 +180,26 @@ import StudyAssistant
         modelText = AssistantInheritedText(override: current.model)
         locationText = AssistantInheritedText(override: current.executablePath)
         modelText.receive(local.model); locationText.receive(local.executablePath)
-        effortInherited = current.effort.isEmpty
         model.stringValue = modelText.displayedValue
         for field in [model, location] {
             field.isEditable = !automatic; field.isSelectable = true
             field.isBezeled = !automatic; field.drawsBackground = !automatic
         }
-        model.placeholderString = api ? "填写服务提供的模型名称" : "留空使用服务默认模型"
+        model.placeholderString = api ? "填写服务提供的模型名称" : "留空跟随本机配置"
         labels[3].stringValue = api ? "API 地址" : "执行文件"
         location.setAccessibilityLabel(api ? "API 地址" : "执行文件")
         location.stringValue = api ? current.baseURL : locationText.displayedValue
         location.toolTip = nil
         location.placeholderString = api ? current.provider.defaultBaseURL : "留空自动查找，或填写绝对路径"
         location.cell?.lineBreakMode = .byTruncatingMiddle
-        renderEffort(effortInherited ? local.effort : current.effort)
+        effort.isHidden = automatic; effortDisplay.isHidden = !automatic
+        if !automatic {
+            let levels = current.allowedEfforts
+            effort.removeAllItems()
+            effort.addItems(withTitles: levels.map { $0.isEmpty ? inheritedEffortTitle : $0 })
+            effort.selectItem(at: levels.firstIndex(of: current.effort) ?? 0)
+        }
+        refreshEffort()
         labels[5].isHidden = !api; key.isHidden = !api; removeKey.isHidden = !api
         model.setAccessibilityLabel("模型"); effort.setAccessibilityLabel("思考程度")
         effortDisplay.setAccessibilityLabel("思考程度")
@@ -240,15 +245,12 @@ import StudyAssistant
             let hasKey = (try? keys.contains(capture())) == true
             removeKey.isEnabled = hasKey
             hint.stringValue = (hasKey ? "此地址已有密钥，留空即可继续使用。" : "填写 API Key 后即可接入。") + "密钥仅保存在本机钥匙串。回复会逐段显示。"
-            hint.stringValue += "思考档位需模型支持，不确定时可选「默认」。"
+            hint.stringValue += "选择思考档位前，请确认模型支持该档位。"
+        } else if current.provider == .automatic {
+            let source = local.provider.map { "当前本机服务为 \($0.title)。" } ?? ""
+            hint.stringValue = source + "模型、思考程度和执行文件只读，补全并发数可调整。"
         } else {
-            let source = loading ? "读取中…" : (local.provider.map { "来自 \($0.title) 配置" } ?? "默认")
-            let modelSource = modelText.isInherited ? (loading || !local.model.isEmpty ? source : "默认") : "自行设置"
-            let effortSource = effortInherited ? (loading || !local.effort.isEmpty ? source : "默认") : "自行设置"
-            let guidance = current.provider == .automatic
-                ? "自动模式下模型、思考程度和路径只读；补全并发数可直接调整。"
-                : "清空模型或路径可恢复自动读取；思考程度选首项可跟随配置。"
-            hint.stringValue = "模型：\(modelSource)；思考程度：\(effortSource)。" + guidance
+            hint.stringValue = "清空模型或执行文件路径可恢复从本机读取。"
         }
     }
 }

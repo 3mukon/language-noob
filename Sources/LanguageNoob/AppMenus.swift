@@ -23,39 +23,62 @@ extension LanguageNoobApp: NSMenuItemValidation {
     }
     func makeMenu() {
         let main = NSMenu(); NSApp.mainMenu = main
-        func menu(_ title: String) -> NSMenu { let item = NSMenuItem(); let menu = NSMenu(title: title); item.submenu = menu; main.addItem(item); return menu }
-        func add(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String = "", tag: Int = 0) {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.target = self; item.tag = tag; menu.addItem(item)
+        func menu(_ title: String) -> NSMenu {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let menu = NSMenu(title: title)
+            item.submenu = menu
+            main.addItem(item)
+            return menu
         }
+        @discardableResult
+        func add(_ menu: NSMenu, _ title: String, _ symbol: String, _ action: Selector, _ key: String = "",
+                 tag: Int = 0) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.target = self
+            item.tag = tag
+            item.image = menuIcon(symbol)
+            // The public macOS 27 setter keeps images visible. Calling it dynamically
+            // also allows building with an earlier SDK.
+            if item.responds(to: NSSelectorFromString("setPreferredImageVisibility:")) {
+                item.setValue(1, forKey: "preferredImageVisibility")
+            }
+            menu.addItem(item)
+            return item
+        }
+
         let app = menu("Language Noob")
-        add(app, "关于 Language Noob", #selector(about))
-        add(app, "便笺怎么用", #selector(help))
+        let aboutItem = add(app, "关于 Language Noob", "info.circle", #selector(about))
+        if let versionLabel {
+            if #available(macOS 14.4, *) { aboutItem.subtitle = versionLabel }
+            else { aboutItem.title += "（\(versionLabel)）" }
+        }
+        add(app, "便笺怎么用", "questionmark.circle", #selector(help))
         app.addItem(.separator())
-        add(app, "学习设置…", #selector(studySettings))
-        add(app, "AI 设置…", #selector(assistantSettings), ",")
+        add(app, "学习设置…", "slider.horizontal.3", #selector(studySettings))
+        add(app, "AI 设置…", "sparkles", #selector(assistantSettings), ",")
         app.addItem(.separator())
-        add(app, "退出 Language Noob", #selector(quit), "q")
+        add(app, "退出 Language Noob", "power", #selector(quit), "q")
 
         let study = menu("学习")
-        add(study, "新一轮学习", #selector(newRound), "n")
-        add(study, "只学新词", #selector(learnOnly))
-        add(study, "只复习", #selector(reviewOnly))
-        add(study, "结束本轮", #selector(endRound), "e")
+        add(study, "新一轮学习", "play.circle", #selector(newRound), "n")
+        add(study, "只学新词", "plus.rectangle.on.rectangle", #selector(learnOnly))
+        add(study, "只复习", "arrow.clockwise", #selector(reviewOnly))
+        add(study, "结束本轮", "stop.circle", #selector(endRound), "e")
 
         study.addItem(.separator())
-        add(study, "上一张", #selector(previousCard), "[")
-        add(study, "下一张", #selector(nextCard), "]")
-        add(study, "用 AI 补全释义和例句", #selector(enrich))
-        study.items.last?.toolTip = "补全当前词条的读音、词性、中文释义和例句；已有本地结果时，确认后才重新生成。"
+        add(study, "上一张", "chevron.left", #selector(previousCard), "[")
+        add(study, "下一张", "chevron.right", #selector(nextCard), "]")
+        let enrichmentItem = add(study, "用 AI 补全释义和例句", "sparkles", #selector(enrich))
+        enrichmentItem.toolTip = "补全当前词条的读音、词性、中文释义和例句。已有本地结果时，确认后才重新生成。"
 
         study.addItem(.separator())
-        add(study, "搜索词库…", #selector(showLibrary), "f")
-        add(study, "导入 JSON 词库…", #selector(importVocabulary), "o")
-        add(study, "学习统计…", #selector(showStatistics), "i")
+        add(study, "搜索词库…", "magnifyingglass", #selector(showLibrary), "f")
+        add(study, "导入 JSON 词库…", "square.and.arrow.down", #selector(importVocabulary), "o")
+        add(study, "学习统计…", "chart.bar", #selector(showStatistics), "i")
 
         study.addItem(.separator())
-        add(study, "英语", #selector(changeLanguage), "1", tag: 0)
-        add(study, "日语", #selector(changeLanguage), "2", tag: 1)
+        add(study, "英语", "globe", #selector(changeLanguage), "1", tag: 0)
+        add(study, "日语", "globe", #selector(changeLanguage), "2", tag: 1)
 
         // Keep standard responder-chain shortcuts without extra menu headings.
         func shortcut(_ item: NSMenuItem) {
@@ -72,7 +95,30 @@ extension LanguageNoobApp: NSMenuItemValidation {
         }
     }
 
-    @objc func about() { alert("Language Noob", "一张词卡，一点新发现。") }
+    private func menuIcon(_ name: String) -> NSImage? {
+        let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(configuration) else { return nil }
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { bounds in
+            let scale = min(1, bounds.width / symbol.size.width, bounds.height / symbol.size.height)
+            let width = symbol.size.width * scale, height = symbol.size.height * scale
+            symbol.draw(in: NSRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    private var versionLabel: String? {
+        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              !version.isEmpty else { return nil }
+        return "版本 \(version)"
+    }
+
+    @objc func about() {
+        let version = versionLabel.map { "\($0)\n\n" } ?? ""
+        alert("Language Noob", version + "一张词卡，一点新发现。")
+    }
     @objc func help() {
         alert("便笺怎么用", """
         拖动可选中文字，双击可选中一个词。⌘C 复制，⌘A 全选当前便笺的文字；在输入框中，⌘A 只选中输入内容。

@@ -12,7 +12,7 @@ tags: []
 
 ## Responsibilities
 
-Schema initialization, atomic vocabulary imports, search, enrichment cache, idempotent grading and statistics.
+StudyStorage owns the local SQLite schema, atomic vocabulary imports, the enrichment cache, library search, review history, progress and statistics.
 
 ## Not responsible for
 
@@ -20,11 +20,15 @@ Conversation messages and drafts are never accepted. Learning policy belongs to 
 
 ## Interface
 
+### Vocabulary and reviews
+
 `StudyStore` takes a database URL and is used from one serial executor. `grade` identifies an atomic scheduling/history transaction by card UUID. Repeating an event for the same word is idempotent; reuse for a different language or word throws `conflictingEvent`. Grading reads only the selected word's progress.
 
 cachedEnrichment distinguishes a persisted AI result from an ordinary source entry, even when the source already has a definition. Its language/id lookup returns the normal merged vocabulary view, preserving the source identity and metadata. cacheEnrichment validates the complete word and existing identity before saving; callers update live state only after this write succeeds.
 
 Bundled dictionary installation uses an additive version-marker table and one immediate transaction for insertion, sample reconciliation and the marker. Existing entries win over the bundle. Unmodified legacy samples migrate to matching dictionary identities only when the target has no progress or enrichment conflict; progress keys, review event history and cached enrichment move together. Edited samples and unmatched samples with saved work remain intact. Unused original samples can be removed. Repeated startup checks the marker before resource decoding, and failed installations leave neither partial vocabulary nor a completed marker.
+
+### Library search
 
 UI callers use `makeSearchWorker()` and await the `VocabularySearching` interface. `StudySearch` owns a separate actor and connection; neither the UI's connection nor its encoder/decoder crosses executors. Search checks task cancellation before work and through SQLite's progress callback. Cancelling first-use construction rolls back its partial index, and later requests can retry on the same worker. Tests inject the cancellation source at SQLite execution checkpoints and verify rollback independently, without relying on elapsed-time races.
 
