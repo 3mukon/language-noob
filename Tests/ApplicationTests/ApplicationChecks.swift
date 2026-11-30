@@ -14,7 +14,6 @@ struct ApplicationFailure: Error { let message: String }
 
     static func run() async throws {
         try assistantTextEditingChecks()
-        try assistantEffortChecks()
         try await windowRoutingChecks()
         try await controllerChecks()
         try await searchLifecycleChecks()
@@ -44,6 +43,8 @@ struct ApplicationFailure: Error { let message: String }
         try await pixels
         try await behavior
         try await readingBehavior
+        // Finish the window-dependent checks before dispatching popup actions.
+        try assistantEffortChecks()
     }
 
     private static func assistantTextEditingChecks() throws {
