@@ -140,6 +140,11 @@ struct APIResponseParser {
     private(set) var completed = false
     private(set) var accumulated = ""
     private var stopReason: String?
+
+    init(provider: AssistantProvider) {
+        self.provider = provider
+    }
+
     mutating func receive(_ event: [String: Any]) throws -> String? {
         guard !completed else { throw AssistantError.invalidResponse }
         let type = event["type"] as? String ?? ""

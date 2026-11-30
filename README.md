@@ -16,7 +16,7 @@ Both clients use your saved language and combine new words with due reviews. The
 
 ### Build from source
 
-Use macOS 14 or later with Git, Bash, Python 3.9+, Swift 6.4 and a macOS 14 or newer SDK. Apple Command Line Tools provide the compiler and SDK. Install them with `xcode-select --install` if needed. The local build is verified on Apple Silicon. WebKit checks briefly open windows and require an unlocked graphical session. Node.js enables JavaScript syntax checks, and commit checks and CI require Gitleaks 8.30.1.
+The app targets macOS 14 or later. Build with Git, Bash, Python 3.9+ and Apple Command Line Tools that provide Swift 6.3.3 or later and a macOS SDK. Install the tools with `xcode-select --install` if needed. The local build is verified on Apple Silicon. WebKit checks briefly open windows and require an unlocked graphical session. Node.js enables JavaScript syntax checks, and commit checks and CI require Gitleaks 8.30.1.
 
 ```sh
 git clone https://github.com/3mukon/language-noob.git
