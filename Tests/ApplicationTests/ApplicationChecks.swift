@@ -14,6 +14,7 @@ struct ApplicationFailure: Error { let message: String }
 
     static func run() async throws {
         try assistantTextEditingChecks()
+        try assistantEffortChecks()
         try await windowRoutingChecks()
         try await controllerChecks()
         try await searchLifecycleChecks()
@@ -84,6 +85,49 @@ struct ApplicationFailure: Error { let message: String }
         model.edit(""); model.finishEditing()
         try check(model.displayedValue == "changed-local-model" && model.storedValue.isEmpty, "cleared model follows the latest configuration")
         print("PASS: editable inherited model/path values, save/reopen, clearing and late-read ownership")
+    }
+
+    private static func assistantEffortChecks() throws {
+        let levels = ["low", "medium", "high", "xhigh", "max"]
+        for provider in [AssistantProvider.messagesAPI, .responsesAPI] {
+            var configuration = AssistantConfiguration()
+            configuration.provider = provider
+            configuration.model = "fixture-model"
+            let view = AssistantSettingsView(configuration: configuration, keys: ExistingKeyFixture())
+            let popups = view.subviews.compactMap { $0 as? NSPopUpButton }
+            let labels = view.subviews.compactMap { $0 as? NSTextField }
+            guard let popup = popups.first(where: { $0.accessibilityLabel() == "思考程度" }),
+                  let concurrency = popups.first(where: { $0.accessibilityLabel() == "补全并发数" }),
+                  let effortLabel = labels.first(where: { $0.stringValue == "思考程度" }),
+                  let concurrencyLabel = labels.first(where: { $0.stringValue == "补全并发数" }),
+                  let action = popup.action else { throw ApplicationFailure(message: "missing effort controls") }
+
+            try check(popup.itemTitles == levels, "effort choices contain only concrete levels")
+            try check(popup.selectedItem == nil && popup.title.isEmpty, "unset effort leaves the control blank")
+            try check(popup.frame.minX == concurrency.frame.minX && popup.frame.width == concurrency.frame.width,
+                      "an unselected effort control aligns with the other popups")
+            try check(abs((popup.frame.midY - effortLabel.frame.midY) -
+                          (concurrency.frame.midY - concurrencyLabel.frame.midY)) < 0.5,
+                      "the empty effort row retains its label baseline")
+            try check(try view.validatedConfiguration().effort.isEmpty, "saving without a selection leaves effort unset")
+            popup.selectItem(withTitle: "xhigh")
+            try check(NSApp.sendAction(action, to: popup.target, from: popup), "the effort control dispatches its selection")
+            let saved = try view.validatedConfiguration()
+            try check(saved.effort == "xhigh", "choosing an effort saves the exact level")
+            let reopened = AssistantSettingsView(configuration: saved, keys: ExistingKeyFixture())
+            let reopenedPopup = reopened.subviews.compactMap { $0 as? NSPopUpButton }.first {
+                $0.accessibilityLabel() == "思考程度"
+            }
+            try check(reopenedPopup?.titleOfSelectedItem == "xhigh", "saved effort displays only its level")
+        }
+        print("PASS: concrete effort choices, empty state and saved override")
+    }
+
+    private struct ExistingKeyFixture: AssistantKeyStoring {
+        func key(for configuration: AssistantConfiguration) throws -> String? { nil }
+        func contains(_ configuration: AssistantConfiguration) throws -> Bool { true }
+        func save(_ key: String, for configuration: AssistantConfiguration) throws { throw AssistantError.keyStore }
+        func remove(_ configuration: AssistantConfiguration) throws { throw AssistantError.keyStore }
     }
 
     static func interactionChecks(_ renderer: WebKitFixture, section: String) async throws {

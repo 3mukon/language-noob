@@ -34,6 +34,8 @@ import StudyAssistant
         provider.selectItem(at: AssistantProvider.allCases.firstIndex(of: current.provider) ?? 0)
         provider.target = self; provider.action = #selector(changeProvider)
         model.delegate = self; location.delegate = self
+        effort.autoenablesItems = false
+        effort.target = self; effort.action = #selector(changeEffort)
         effortDisplay.isSelectable = true
         key.delegate = self
         removeKey.target = self; removeKey.action = #selector(toggleRemoval)
@@ -51,7 +53,6 @@ import StudyAssistant
         var value = current
         value.enrichmentConcurrency = concurrency.indexOfSelectedItem + 1
         value.model = modelText.storedValue
-        value.effort = selectedEffort
         let address = location.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.provider.isAPI { value.baseURL = address; value.executablePath = "" }
         else { value.executablePath = locationText.storedValue; value.baseURL = "" }
@@ -72,12 +73,6 @@ import StudyAssistant
         key.stringValue = ""
     }
     private var enteredKey: String { key.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var selectedEffort: String {
-        if current.provider == .automatic { return current.effort }
-        let levels = current.allowedEfforts
-        let index = effort.indexOfSelectedItem
-        return levels.indices.contains(index) ? levels[index] : ""
-    }
     @objc private func toggleRemoval() {
         if removeKey.state == .on { key.stringValue = "" }
         key.isEnabled = removeKey.state != .on
@@ -116,18 +111,27 @@ import StudyAssistant
             readLocalPreferences()
         }
     }
-    private var inheritedEffortTitle: String {
-        if current.provider.isAPI { return "由 API 服务决定" }
-        return local.effort.isEmpty ? "跟随本机配置" : "跟随本机配置（\(local.effort)）"
+    @objc private func changeEffort() {
+        if let item = effort.selectedItem, item.isEnabled { current.effort = item.title }
     }
+
     private func refreshEffort() {
+        let level = current.effort.isEmpty ? local.effort : current.effort
         if current.provider == .automatic {
-            let level = current.effort.isEmpty ? local.effort : current.effort
-            effortDisplay.stringValue = level.isEmpty ? (loading ? "读取中…" : "本机未配置") : level
-        } else if let inheritedItem = effort.item(at: 0), inheritedItem.title != inheritedEffortTitle {
-            inheritedItem.title = inheritedEffortTitle
-            effort.synchronizeTitleAndSelectedItem()
+            effortDisplay.stringValue = level
+            return
         }
+
+        var levels = current.allowedEfforts.filter { !$0.isEmpty }
+        // A service can report a level outside the set of editable overrides.
+        let reportedOnly = !level.isEmpty && !levels.contains(level)
+        if reportedOnly { levels.append(level) }
+        if effort.itemTitles != levels {
+            effort.removeAllItems()
+            effort.addItems(withTitles: levels)
+            if reportedOnly { effort.lastItem?.isEnabled = false }
+        }
+        effort.select(effort.item(withTitle: level))
     }
     private func readLocalPreferences() {
         stopLoading()
@@ -159,7 +163,7 @@ import StudyAssistant
             let value = modelText.displayedValue
             model.stringValue = automatic && value.isEmpty ? (loading ? "读取中…" : "由本机服务选择") : value
         }
-        model.placeholderString = loading ? "读取中…" : "留空跟随本机配置"
+        model.placeholderString = loading ? "读取中…" : "留空自动读取"
         refreshEffort()
         if !current.provider.isAPI {
             let path = local.executablePath
@@ -185,7 +189,7 @@ import StudyAssistant
             field.isEditable = !automatic; field.isSelectable = true
             field.isBezeled = !automatic; field.drawsBackground = !automatic
         }
-        model.placeholderString = api ? "填写服务提供的模型名称" : "留空跟随本机配置"
+        model.placeholderString = api ? "填写服务提供的模型名称" : "留空自动读取"
         labels[3].stringValue = api ? "API 地址" : "执行文件"
         location.setAccessibilityLabel(api ? "API 地址" : "执行文件")
         location.stringValue = api ? current.baseURL : locationText.displayedValue
@@ -193,12 +197,6 @@ import StudyAssistant
         location.placeholderString = api ? current.provider.defaultBaseURL : "留空自动查找，或填写绝对路径"
         location.cell?.lineBreakMode = .byTruncatingMiddle
         effort.isHidden = automatic; effortDisplay.isHidden = !automatic
-        if !automatic {
-            let levels = current.allowedEfforts
-            effort.removeAllItems()
-            effort.addItems(withTitles: levels.map { $0.isEmpty ? inheritedEffortTitle : $0 })
-            effort.selectItem(at: levels.firstIndex(of: current.effort) ?? 0)
-        }
         refreshEffort()
         labels[5].isHidden = !api; key.isHidden = !api; removeKey.isHidden = !api
         model.setAccessibilityLabel("模型"); effort.setAccessibilityLabel("思考程度")
@@ -212,9 +210,13 @@ import StudyAssistant
         for (index, field) in fields.enumerated() {
             let rect = NSRect(x: 100, y: top - CGFloat(index) * 42, width: 330, height: 26)
             field.frame = field.frame(forAlignmentRect: rect)
-            let textLeft = field.frame.minX + (field.cell?.titleRect(forBounds: field.bounds).minX ?? 0)
-            let adjustment = textLeft - 104 - (field is NSPopUpButton ? 2 : 0)
-            if field is NSPopUpButton {
+            let isPopup = field is NSPopUpButton
+            // An unselected popup reports an empty title rect. Use the provider
+            // popup's text geometry to align every popup in both states.
+            let cell = isPopup ? provider.cell : field.cell
+            let textLeft = field.frame.minX + (cell?.titleRect(forBounds: field.bounds).minX ?? 0)
+            let adjustment = textLeft - 104 - (isPopup ? 2 : 0)
+            if isPopup {
                 // Popup cells include extra decoration on both sides. Align the
                 // actual title with text fields, keeping the visible edges close.
                 field.frame = field.frame.insetBy(dx: -adjustment, dy: 0)
@@ -225,7 +227,7 @@ import StudyAssistant
             let label = labels[index]
             let height = label.intrinsicContentSize.height
             label.frame = NSRect(x: 0, y: rect.midY - height / 2, width: 90, height: height)
-            if field is NSPopUpButton, let cell = field.cell {
+            if isPopup, let cell {
                 // Popup titles are vertically centered inside their native bezel.
                 let title = convert(cell.titleRect(forBounds: field.bounds), from: field)
                 label.frame.origin.y = title.midY - height / 2

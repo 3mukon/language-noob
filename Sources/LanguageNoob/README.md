@@ -28,9 +28,9 @@ AppKit shows the selected round mode and language with checkmarks. End-round and
 
 ### AI settings
 
-Automatic local selection displays the resolved model, effort and executable as selectable read-only text. The effort value shows the configured level or indicates that the local configuration has no level. For an explicit CLI, **跟随本机配置** stays selected when effort is inherited and includes the effective level when known. Selecting a specific level saves an override, even when that level matches the inherited value. For an API connection, **由 API 服务决定** leaves effort selection to the endpoint. The controls expose explicit levels as `low`, `medium`, `high`, `xhigh` and `max`. See the [provider configuration contract](../StudyAssistant/README.md#local-configuration).
+Automatic local selection displays the resolved model, effort and executable as selectable read-only text. Explicit connections offer the levels `low`, `medium`, `high`, `xhigh` and `max`. The control displays the effective level when one is available and stays blank until there is a configured level. Saving the displayed local value without selecting a level keeps the saved override empty. A level reported by the local service outside the selectable set is displayed for reference. See the [provider configuration contract](../StudyAssistant/README.md#local-configuration).
 
-An explicit CLI shows detected model and path values in editable fields. Saving an untouched value retains inheritance, and clearing an override restores inheritance. The executable tooltip shows the full path. Every connection mode can edit the enrichment concurrency limit, and switching providers retains it and the dialog's non-secret drafts.
+An explicit CLI shows detected model and path values in editable fields. Saving an untouched field retains inheritance. Clearing the model or executable field restores inheritance. The executable tooltip shows the full path. Every connection mode can edit the enrichment concurrency limit, and switching providers retains it and the dialog's non-secret drafts.
 
 A secure field accepts new API keys. A blank field preserves a saved key, and an explicit checkbox removes it on Save. Switching providers clears unsaved key input. StudyAssistant stores the key for the selected protocol and endpoint.
 
@@ -82,7 +82,7 @@ StudyRuntime, StudyCore, StudyStorage, StudyAssistant, AppKit, WebKit and Unifor
 
 ## Build and verification
 
-The app bundle contains the paper resources, StudyRuntime vocabulary, and `AppIcon.icns` generated from `Resources/AppIcon.png`. The build sets the About version through `CFBundleShortVersionString`. The application harness exercises the controller, WebKit gestures, rendered motion, and native window input routing through the standard check command.
+The app bundle contains the paper resources, StudyRuntime vocabulary, and `AppIcon.icns` generated from `Resources/AppIcon.png`. The build sets the About version through `CFBundleShortVersionString`. The application harness exercises the controller, native AI settings, WebKit gestures, rendered motion and window input routing through the standard check command.
 
 ## Invariants
 

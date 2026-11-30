@@ -47,6 +47,7 @@ EOF
 "$swiftc" $common -parse-as-library -emit-executable -I "$build" -L "$build" \
   -lStudyCore -lStudyStorage -lStudyAssistant -lStudyRuntime -Xlinker -rpath -Xlinker "$build" \
   -o "$build/ApplicationTests" "$root"/Sources/LanguageNoob/AppSettings.swift \
+  "$root"/Sources/LanguageNoob/AssistantSettingsView.swift \
   "$root"/Sources/LanguageNoob/StudyController.swift "$root"/Sources/LanguageNoob/StudyPage.swift \
   "$root"/Sources/LanguageNoob/PaperWindow.swift "$root"/Sources/LanguageNoob/WindowControls.swift \
   "$root"/Tests/ApplicationTests/*.swift

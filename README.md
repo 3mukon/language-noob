@@ -72,7 +72,7 @@ Inside a round, enter `help` for available actions, `next` or `prev` to navigate
 
 ## AI settings
 
-Offline study works independently of AI. Use **AI 设置** in the application menu or `language-noob config` to set up incremental follow-up replies and vocabulary completion. Automatic mode discovers a local Codex or Claude Code installation and shows its effective values. Sign in to the local service separately. With an explicit local CLI, choose **跟随本机配置** to inherit its effort or select a level to override it. With Messages API or Responses API, enter the service's address and model and save the key through native settings or the terminal's hidden `config key set` prompt. An API connection can leave the effort to the service.
+Offline study works independently of AI. Use **AI 设置** in the application menu or `language-noob config` to set up incremental follow-up replies and vocabulary completion. Automatic mode discovers a local Codex or Claude Code installation and shows its configured effort when available. Sign in to the local service separately. An explicit CLI or API connection lets you choose a specific effort level. With Messages API or Responses API, enter the service's address and model and save the key through native settings or the terminal's hidden `config key set` prompt.
 
 Each round reuses saved definitions, readings, parts of speech and examples, then queues its unique uncached words. Enrichment concurrency starts at one and can be set from one to eight. Use the Study menu or `enrich` to retry a word. Replacing a saved result requires confirmation, with `enrich --force` in the terminal. Library searches make no AI requests. [Word completion behavior](Sources/StudyRuntime/README.md#word-completion)
 
